@@ -165,6 +165,17 @@ export const en: Dictionary = {
     removePhoto: "Remove photo",
     deleteConfirm: "Delete this memory?",
   },
+  seasons: {
+    title: "Our year",
+    names: ["spring", "summer", "autumn", "winter"],
+    dayOf: "Day {n} of {season}",
+    meetIn: "{n} days until you meet, in {season}",
+    meetToday: "You meet today",
+    legendMemory: "Memories",
+    legendMeet: "Meeting",
+    legendToday: "Today",
+    cats: "The black cat is {a}, the white cat is {b}",
+  },
   plans: {
     title: "Our plans",
     add: "Add",

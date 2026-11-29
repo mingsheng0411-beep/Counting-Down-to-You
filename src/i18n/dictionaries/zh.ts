@@ -162,6 +162,17 @@ export const zh = {
     removePhoto: "移除照片",
     deleteConfirm: "确定删除这条回忆吗？",
   },
+  seasons: {
+    title: "我们的一年",
+    names: ["春", "夏", "秋", "冬"],
+    dayOf: "{season}天的第 {n} 天",
+    meetIn: "还有 {n} 天见面，那天是{season}天",
+    meetToday: "就是今天见面",
+    legendMemory: "回忆",
+    legendMeet: "见面",
+    legendToday: "今天",
+    cats: "黑猫是 {a}，白猫是 {b}",
+  },
   plans: {
     title: "我们的计划",
     add: "添加",

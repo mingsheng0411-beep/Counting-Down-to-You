@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { parseLocalDate } from "@/domain/time";
 import type { Memory } from "@/domain/types";
+import { SeasonWheel } from "@/features/seasons/season-wheel";
 import { useSpace } from "@/features/space/space-context";
 import { useI18n } from "@/i18n/i18n-provider";
-import { cx } from "@/lib/cx";
 
 import { MemoryForm } from "./memory-form";
 import { usePhotoUrl } from "./use-photo-url";
@@ -95,7 +95,12 @@ export function MemoriesSection({ onSetup }: { onSetup: () => void }) {
   const add = () => (isDemo ? onSetup() : setEditing("new"));
 
   return (
-    <section className="mx-auto max-w-5xl px-5 pt-20 pb-16 sm:px-8">
+    <section className="mx-auto grid max-w-7xl gap-10 px-5 pt-20 pb-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:gap-14">
+      {/* The year wheel sits beside the memories (above them on phones). */}
+      <aside className="lg:sticky lg:top-24 lg:order-2 lg:self-start">
+        <SeasonWheel />
+      </aside>
+      <div className="min-w-0 lg:order-1">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-4xl font-bold tracking-[-0.03em] sm:text-6xl">
           {t.title}
@@ -117,27 +122,26 @@ export function MemoriesSection({ onSetup }: { onSetup: () => void }) {
         <ol className="relative mt-12">
           <div
             aria-hidden
-            className="absolute top-2 bottom-2 left-3 w-0.5 rounded-full bg-sea md:left-1/2 md:-translate-x-1/2"
+            className="absolute top-2 bottom-2 left-3 w-0.5 rounded-full bg-sea"
           />
-          {sorted.map((memory, index) => (
+          {sorted.map((memory) => (
             <li
               key={memory.id}
-              className="relative mb-10 pl-10 last:mb-0 md:grid md:grid-cols-2 md:gap-x-16 md:pl-0"
+              className="relative mb-8 pl-10 last:mb-0"
             >
               <span
                 aria-hidden
-                className="absolute top-7 left-3 size-3.5 -translate-x-1/2 rounded-full border-[3px] border-white bg-ink shadow-[0_0_0_4px_rgb(200_221_252/0.9),0_2px_6px_rgb(60_100_170/0.35)] md:left-1/2"
+                className="absolute top-7 left-3 size-3.5 -translate-x-1/2 rounded-full border-[3px] border-white bg-ink shadow-[0_0_0_4px_rgb(200_221_252/0.9),0_2px_6px_rgb(60_100_170/0.35)]"
               />
-              <div className={cx(index % 2 === 1 && "md:col-start-2")}>
-                <MemoryCard
-                  memory={memory}
-                  onEdit={isDemo ? undefined : () => setEditing(memory)}
-                />
-              </div>
+              <MemoryCard
+                memory={memory}
+                onEdit={isDemo ? undefined : () => setEditing(memory)}
+              />
             </li>
           ))}
         </ol>
       )}
+      </div>
 
       <Modal
         open={editing !== null}
