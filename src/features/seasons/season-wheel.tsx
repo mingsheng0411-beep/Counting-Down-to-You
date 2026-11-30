@@ -326,6 +326,8 @@ export function SeasonWheel() {
           fromHeight: from.height,
           fromGround: from.ground,
           toGround: to.ground,
+          fromSnow: from === SEASONS[3] ? 1 : 0,
+          toSnow: to === SEASONS[3] ? 1 : 0,
           toHeight: to.height,
           start,
           sweep,

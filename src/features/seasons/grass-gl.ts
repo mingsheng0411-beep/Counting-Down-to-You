@@ -25,9 +25,14 @@ uniform float u_fromHeight;
 uniform float u_toHeight;
 uniform float u_fromGround;
 uniform float u_toGround;
+uniform float u_fromSnow;
+uniform float u_toSnow;
 uniform float u_start;
 uniform float u_sweep;
 varying vec3 v_color;
+varying float v_ground;
+varying float v_snow;
+varying vec2 v_disc;
 
 void main() {
   float s = sin(a_angle);
@@ -37,12 +42,16 @@ void main() {
   float behind = u_sweep - mod(a_angle - u_start, 6.2831853);
   float t = clamp(behind / 0.45, 0.0, 1.0);
   float glow = behind > 0.0 ? exp(-behind * 2.2) : 0.0;
+  v_disc = vec2(cos(a_angle), s) * a_r;
+  v_snow = mix(u_fromSnow, u_toSnow, t);
+  v_ground = 0.0;
 
   // The ground under the grass, in a darker shade of the season, drawn
   // furthest back so no bare soil shows between the blades.
   if (a_side > 1.5) {
     vec2 ground = base / u_size * 2.0 - 1.0;
     gl_Position = vec4(ground.x, -ground.y, 0.999, 1.0);
+    v_ground = 1.0;
     // Dark soil-shaded ground under grass; bright snow in winter.
     v_color = mix(u_from * u_fromGround, u_to * u_toGround, t) * mix(0.84, 1.08, 0.5 + 0.5 * s);
     return;
@@ -71,10 +80,58 @@ void main() {
 `;
 
 const FRAGMENT = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 varying vec3 v_color;
+varying float v_ground;
+varying float v_snow;
+varying vec2 v_disc;
+uniform float u_sparkleTime;
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+float fbm(vec2 p) {
+  float value = 0.0;
+  float amount = 0.5;
+  for (int k = 0; k < 4; k++) {
+    value += amount * noise(p);
+    p *= 2.03;
+    amount *= 0.5;
+  }
+  return value;
+}
+
 void main() {
-  gl_FragColor = vec4(min(v_color, vec3(1.0)), 1.0);
+  vec3 color = v_color;
+  // Snow on the ground gets a surface of its own: soft drifts with blue
+  // in the hollows, ripples left by the wind, a fine crystal grain, and a
+  // few glints that twinkle.
+  if (v_ground > 0.5 && v_snow > 0.01) {
+    vec2 p = v_disc;
+    float drift = fbm(p * 3.2 + 4.0);
+    float ripple = fbm(vec2(p.x * 5.0 + p.y * 2.0, p.y * 26.0 - p.x * 7.0));
+    float grain = noise(p * 150.0);
+    vec3 snow = color * (0.86 + 0.24 * drift + 0.15 * (ripple - 0.5) + 0.07 * (grain - 0.5));
+    snow = mix(snow, snow * vec3(0.8, 0.87, 1.0), smoothstep(0.55, 0.28, drift) * 0.7);
+    float sparkle = hash(floor(p * 170.0));
+    snow += step(0.985, sparkle) * pow(max(0.0, sin(u_sparkleTime * 2.4 + sparkle * 60.0)), 8.0) * 0.7;
+    color = mix(color, snow, v_snow);
+  }
+  gl_FragColor = vec4(min(color, vec3(1.0)), 1.0);
 }
 `;
 
@@ -107,6 +164,9 @@ export interface GrassFrame {
   /** Brightness of the ground under the grass for each season. */
   fromGround: number;
   toGround: number;
+  /** 1 for a season whose ground is snow, else 0. */
+  fromSnow: number;
+  toSnow: number;
   /** Where the hand started, and how far round it has gone (radians). */
   start: number;
   sweep: number;
@@ -173,6 +233,9 @@ export function createGrassRenderer(
     toHeight: uniform("u_toHeight"),
     fromGround: uniform("u_fromGround"),
     toGround: uniform("u_toGround"),
+    fromSnow: uniform("u_fromSnow"),
+    toSnow: uniform("u_toSnow"),
+    sparkleTime: uniform("u_sparkleTime"),
     start: uniform("u_start"),
     sweep: uniform("u_sweep"),
   };
@@ -245,6 +308,9 @@ export function createGrassRenderer(
       gl.uniform1f(u.toHeight, frame.toHeight);
       gl.uniform1f(u.fromGround, frame.fromGround);
       gl.uniform1f(u.toGround, frame.toGround);
+      gl.uniform1f(u.fromSnow, frame.fromSnow);
+      gl.uniform1f(u.toSnow, frame.toSnow);
+      gl.uniform1f(u.sparkleTime, frame.seconds);
       gl.uniform1f(u.start, frame.start);
       gl.uniform1f(u.sweep, frame.sweep);
       gl.drawArrays(gl.TRIANGLES, 0, vertices);
