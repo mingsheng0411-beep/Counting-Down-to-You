@@ -88,9 +88,10 @@ export function PlansSection() {
   });
 
   return (
-    <section className="mx-auto max-w-5xl px-5 pt-20 sm:px-8">
+    <section className="@container min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 className="text-[min(2.25rem,8.6vw)] font-bold tracking-[-0.03em] sm:text-6xl">
+        {/* Sized to the column, so the title stays on one line. */}
+        <h2 className="text-[min(3.75rem,9.2cqw)] font-bold tracking-[-0.03em]">
           {t.title}
         </h2>
         {plans.length > 0 && (

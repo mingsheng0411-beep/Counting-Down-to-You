@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { DistanceStats } from "@/features/distance/distance-stats";
 import { MemoriesSection } from "@/features/memories/memories-section";
 import { PlansSection } from "@/features/plans/plans-section";
+import { SeasonWheel } from "@/features/seasons/season-wheel";
 import { SettingsForm } from "@/features/settings/settings-form";
 import { useI18n } from "@/i18n/i18n-provider";
 
@@ -60,7 +61,12 @@ function SpaceContent() {
         <div className="mx-auto mt-4 max-w-7xl px-3 sm:px-6 md:mt-6">
           <DistanceStats />
         </div>
-        <PlansSection />
+        {/* The things to do together, with the year wheel beside them
+            (below them on phones). */}
+        <div className="mx-auto grid max-w-[96rem] gap-10 px-5 pt-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,42rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,50rem)]">
+          <PlansSection />
+          <SeasonWheel />
+        </div>
         <MemoriesSection onSetup={openSettings} />
       </main>
 

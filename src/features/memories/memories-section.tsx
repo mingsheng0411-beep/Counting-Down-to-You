@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { parseLocalDate } from "@/domain/time";
 import type { Memory } from "@/domain/types";
-import { SeasonWheel } from "@/features/seasons/season-wheel";
 import { useSpace } from "@/features/space/space-context";
 import { useI18n } from "@/i18n/i18n-provider";
 
@@ -95,12 +94,7 @@ export function MemoriesSection({ onSetup }: { onSetup: () => void }) {
   const add = () => (isDemo ? onSetup() : setEditing("new"));
 
   return (
-    <section className="mx-auto grid max-w-[96rem] gap-10 px-5 pt-20 pb-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,42rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,50rem)]">
-      {/* The year wheel sits beside the memories (above them on phones). */}
-      <aside className="lg:sticky lg:top-24 lg:order-2 lg:self-start">
-        <SeasonWheel />
-      </aside>
-      <div className="min-w-0 lg:order-1">
+    <section className="mx-auto max-w-[96rem] px-5 pt-20 pb-16 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-4xl font-bold tracking-[-0.03em] sm:text-6xl">
           {t.title}
@@ -119,20 +113,10 @@ export function MemoriesSection({ onSetup }: { onSetup: () => void }) {
           <p className="mt-2 text-mute">{t.emptySub}</p>
         </div>
       ) : (
-        <ol className="relative mt-12">
-          <div
-            aria-hidden
-            className="absolute top-2 bottom-2 left-3 w-0.5 rounded-full bg-sea"
-          />
+        // Newest first, reading across: two or three to a row.
+        <ol className="mt-10 grid items-start gap-6 sm:grid-cols-2 xl:grid-cols-3">
           {sorted.map((memory) => (
-            <li
-              key={memory.id}
-              className="relative mb-8 pl-10 last:mb-0"
-            >
-              <span
-                aria-hidden
-                className="absolute top-7 left-3 size-3.5 -translate-x-1/2 rounded-full border-[3px] border-white bg-ink shadow-[0_0_0_4px_rgb(200_221_252/0.9),0_2px_6px_rgb(60_100_170/0.35)]"
-              />
+            <li key={memory.id}>
               <MemoryCard
                 memory={memory}
                 onEdit={isDemo ? undefined : () => setEditing(memory)}
@@ -141,7 +125,6 @@ export function MemoriesSection({ onSetup }: { onSetup: () => void }) {
           ))}
         </ol>
       )}
-      </div>
 
       <Modal
         open={editing !== null}
