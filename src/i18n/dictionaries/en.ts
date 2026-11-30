@@ -83,8 +83,10 @@ export const en: Dictionary = {
   },
   mood: {
     add: "Mood · waiting for input",
-    title: "{name}'s mood",
-    textLabel: "A few words",
+    title: "{name}'s mood and message",
+    textLabel: "How you feel",
+    messageLabel: "Something to say to {other}",
+    messageHint: "Shown beside your pin on the map",
     textPlaceholder: "Waiting for input",
     clear: "Clear mood",
   },
@@ -210,6 +212,8 @@ export const en: Dictionary = {
   demo: {
     aName: "Mia",
     aMood: "Missing you",
+    aMessage: "Thinking of you today, as always",
+    bMessage: "Wait for me, see you soon",
     plans: ["Watch a sunrise together", "Finally try that hotpot place", "Meet you at arrivals", "Adopt a cat"],
     bMood: "Good night",
     bName: "Leo",

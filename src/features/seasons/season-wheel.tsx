@@ -7,7 +7,7 @@ import { fmt } from "@/i18n/config";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useNow } from "@/lib/use-now";
 
-import { drawCat, playCats } from "./cats";
+import { drawCuddlingCats } from "./cats";
 import { createGrassRenderer } from "./grass-gl";
 
 type Season = 0 | 1 | 2 | 3; // spring, summer, autumn, winter
@@ -429,18 +429,23 @@ export function SeasonWheel() {
         ctx.fillText(namesRef.current[toSeason], cx, cy + depth);
       }
 
-      // The two cats at play, front and centre.
-      const s = R / 88;
-      const [playX, playY] = at(Math.PI / 2 - 0.12, 0.7);
-      const trampled = ctx.createRadialGradient(playX, playY, 0, playX, playY, 19 * s);
+      // The two kittens, front and centre, leaning on each other.
+      const s = R / 95;
+      const [playX, playY] = at(Math.PI / 2 - 0.12, 0.76);
+      const trampled = ctx.createRadialGradient(playX, playY, 0, playX, playY, 14 * s);
       trampled.addColorStop(0, "rgba(0,0,0,0.16)");
       trampled.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = trampled;
       ctx.beginPath();
-      ctx.ellipse(playX, playY, 28 * s, 8 * s, 0, 0, TAU);
+      ctx.ellipse(playX, playY, 18 * s, 6 * s, 0, 0, TAU);
       ctx.fill();
-      const { cats, hugging, round } = playCats(reduceMotion ? 0.5 : seconds, s);
-      for (const cat of cats) drawCat(ctx, playX + cat.x, playY, s, cat);
+      const { nuzzling, nuzzle } = drawCuddlingCats(
+        ctx,
+        playX,
+        playY,
+        s,
+        reduceMotion ? 0 : seconds,
+      );
       // A few blades in front of their paws, so they are in the grass.
       ctx.lineCap = "round";
       ctx.lineWidth = lineWidth;
@@ -448,11 +453,11 @@ export function SeasonWheel() {
         const y = cy + Math.sin(bladeAngle[i]) * bladeR[i] * R * TILT;
         if (y < playY - 1 || y > playY + 8) continue;
         const x = cx + Math.cos(bladeAngle[i]) * bladeR[i] * R;
-        if (Math.abs(x - playX) > 27 * s) continue;
+        if (Math.abs(x - playX) > 15 * s) continue;
         drawBlade(i, seconds, from, to, start, sweep);
       }
-      if (hugging && round !== heartRound) {
-        heartRound = round;
+      if (nuzzling && nuzzle !== heartRound) {
+        heartRound = nuzzle;
         hearts.push({ born: seconds, dx: -1 }, { born: seconds + 0.3, dx: 1 });
       }
       for (let k = hearts.length - 1; k >= 0; k -= 1) {
@@ -466,8 +471,8 @@ export function SeasonWheel() {
         ctx.fillStyle = "#ff7d97";
         heartPath(
           ctx,
-          playX + 6.5 * s + hearts[k].dx * 2.5 * s + Math.sin(age * 5) * 1.5 * s,
-          playY - 14 * s - age * 14 * s,
+          playX + hearts[k].dx * 2.5 * s + Math.sin(age * 5) * 1.5 * s,
+          playY - 24 * s - age * 14 * s,
           (1.6 + age) * s,
         );
         ctx.fill();

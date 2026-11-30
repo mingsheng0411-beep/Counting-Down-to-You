@@ -34,6 +34,8 @@ export interface Partner {
   name: string;
   city: City;
   mood?: Mood | null;
+  /** A few words for the other person, shown on the map above this pin. */
+  message?: string | null;
 }
 
 /**

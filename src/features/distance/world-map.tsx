@@ -31,6 +31,8 @@ export interface MapPoint {
   weather?: WeatherKind | null;
   /** A photo that floats beside the place. */
   photoUrl?: string | null;
+  /** What this person wants to say to the other, shown in a speech bubble. */
+  message?: string | null;
 }
 
 /** A place of interest shown as a small dot that can be opened. */
@@ -136,6 +138,9 @@ export function WorldMap({
   const placeElsRef = useRef(new Map<string, HTMLButtonElement>());
   const duskRef = useRef<HTMLDivElement>(null);
   const photoARef = useRef<HTMLDivElement>(null);
+  const bubbleARef = useRef<HTMLDivElement>(null);
+  const bubbleBRef = useRef<HTMLDivElement>(null);
+  const hasMessagesRef = useRef(false);
   const photoBRef = useRef<HTMLDivElement>(null);
   // Two looks take turns: the plain drawn map (which every visit opens
   // with) and the satellite view with day and night. The button switches
@@ -470,6 +475,8 @@ export function WorldMap({
         const hidden = [
           labelARef.current,
           labelBRef.current,
+          bubbleARef.current,
+          bubbleBRef.current,
           photoARef.current,
           photoBRef.current,
           ...placeElsRef.current.values(),
@@ -595,6 +602,56 @@ export function WorldMap({
           drawWeather(ctx, weatherB, pb[0], topB - 22, motion, Math.min(1, appearB));
         }
 
+        // Speech bubbles: what each of them wants to say to the other,
+        // popping up above their pin (and its weather) once it appears.
+        const bubbles = [
+          { el: bubbleARef.current, at: showA, top: topA, weather: weatherA, pop: phase(time, 250, 520), drift: 0 },
+          { el: bubbleBRef.current, at: showB, top: topB, weather: weatherB, pop: phase(time, ROUTE + 250, 520), drift: 1.7 },
+        ].map((bubble) => {
+          const { el, at, top } = bubble;
+          if (!el) return null;
+          if (!at || top === null || bubble.pop <= 0 || !el.dataset.text) {
+            el.style.opacity = "0";
+            return null;
+          }
+          const w = el.offsetWidth;
+          const h = el.offsetHeight;
+          const bottom = top - (bubble.weather ? 42 : 8);
+          return {
+            ...bubble,
+            el,
+            at,
+            w,
+            h,
+            x: clamp(at[0] - w / 2, 8, Math.max(8, width - w - 8)),
+            y: bottom - h + Math.sin(now / 900 + bubble.drift) * 2,
+          };
+        });
+        const [bubbleA, bubbleB] = bubbles;
+        if (bubbleA && bubbleB) {
+          // Two bubbles side by side must not overlap: push them apart.
+          const overlapX =
+            Math.min(bubbleA.x + bubbleA.w, bubbleB.x + bubbleB.w) - Math.max(bubbleA.x, bubbleB.x);
+          const overlapY =
+            Math.min(bubbleA.y + bubbleA.h, bubbleB.y + bubbleB.h) - Math.max(bubbleA.y, bubbleB.y);
+          if (overlapX > -8 && overlapY > -8) {
+            const [left, right] = bubbleA.at[0] <= bubbleB.at[0] ? [bubbleA, bubbleB] : [bubbleB, bubbleA];
+            const push = (overlapX + 8) / 2;
+            left.x = Math.max(8, left.x - push);
+            right.x = Math.min(width - right.w - 8, right.x + push);
+          }
+        }
+        for (const bubble of bubbles) {
+          if (!bubble) continue;
+          const scale = easeOutBack(bubble.pop);
+          bubble.el.style.opacity = String(Math.min(1, bubble.pop * 2));
+          bubble.el.style.setProperty(
+            "--tail",
+            `${clamp(bubble.at[0] - bubble.x, 16, bubble.w - 16)}px`,
+          );
+          bubble.el.style.transform = `translate(${bubble.x}px, ${bubble.y}px) scale(${scale})`;
+        }
+
         // A photo floats just below each place, leaning outwards, clear of
         // the route above and the controls at the edge.
         const placePhoto = (
@@ -660,7 +717,7 @@ export function WorldMap({
         const { top, bottom } = insetsRef.current;
         const side = width < 640 ? 44 : clamp(width * 0.085, 110, 170);
         // Leave room above the markers for the pill, the weather and the arc.
-        let padTop = top + 110;
+        let padTop = top + 110 + (hasMessagesRef.current ? 50 : 0);
         // ...and below them for the floating photo.
         let padBottom = bottom + 104;
         const spare = height - padTop - padBottom;
@@ -920,6 +977,11 @@ export function WorldMap({
     routeLabelRef.current = routeLabel ?? null;
   }, [routeLabel]);
 
+  const hasMessages = Boolean(a.message || b.message);
+  useEffect(() => {
+    hasMessagesRef.current = hasMessages;
+  }, [hasMessages]);
+
   return (
     <div ref={wrapRef} className={cx("overflow-hidden", className)}>
       {/* The engine restyles its container, so each map gets an inner box. */}
@@ -966,6 +1028,25 @@ export function WorldMap({
             {place.label}
           </span>
         </button>
+      ))}
+      {[a, b].map((point, index) => (
+        <div
+          key={`bubble-${index}`}
+          ref={index === 0 ? bubbleARef : bubbleBRef}
+          data-text={point.message ? "1" : ""}
+          className="pointer-events-none absolute top-0 left-0 w-max max-w-[15rem] origin-bottom opacity-0 will-change-transform"
+        >
+          {point.message && (
+            <div className="relative rounded-2xl bg-white px-3 py-2 text-[13px] leading-snug font-semibold text-ink shadow-[0_8px_22px_-8px_rgb(20_40_90/0.55)] ring-1 ring-ink/10">
+              {point.message}
+              <span
+                aria-hidden
+                style={{ left: "var(--tail, 50%)" }}
+                className="absolute top-full h-0 w-0 -translate-x-1/2 border-x-[7px] border-t-[8px] border-x-transparent border-t-white drop-shadow-[0_1px_0_rgb(10_11_15/0.1)]"
+              />
+            </div>
+          )}
+        </div>
       ))}
       {[a, b].map((point, index) => (
         <div

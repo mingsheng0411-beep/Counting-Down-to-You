@@ -26,8 +26,10 @@ function MoodForm({
   const { space, updatePartner } = useSpace();
   const { dict } = useI18n();
   const current = space.partners[slot].mood;
+  const other = space.partners[slot === "a" ? "b" : "a"];
   const [emoji, setEmoji] = useState(current?.emoji ?? EMOJI[0]);
   const [text, setText] = useState(current?.text ?? "");
+  const [message, setMessage] = useState(space.partners[slot].message ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
@@ -35,7 +37,7 @@ function MoodForm({
     setBusy(true);
     setError(false);
     try {
-      await updatePartner(slot, { mood });
+      await updatePartner(slot, { mood, message: message.trim() || null });
       onDone();
     } catch {
       setError(true);
@@ -74,6 +76,20 @@ function MoodForm({
           maxLength={24}
           value={text}
           onChange={(event) => setText(event.target.value)}
+          placeholder={dict.mood.textPlaceholder}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field
+        label={fmt(dict.mood.messageLabel, { other: other.name || "TA" })}
+        hint={dict.mood.messageHint}
+      >
+        <textarea
+          rows={2}
+          maxLength={60}
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
           placeholder={dict.mood.textPlaceholder}
           className={inputClass}
         />

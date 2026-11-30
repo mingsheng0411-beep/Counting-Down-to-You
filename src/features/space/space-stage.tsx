@@ -116,6 +116,7 @@ export function SpaceStage({
       detail: localTime(city),
       weather: weather[slot]?.kind ?? null,
       photoUrl: photoUrls[slot],
+      message: space.partners[slot].message,
     };
   };
 

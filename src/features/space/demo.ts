@@ -35,11 +35,13 @@ export function createDemoSpace(
         name: text.aName,
         city: getCity("maryland"),
         mood: { emoji: "🥰", text: text.aMood },
+        message: text.aMessage,
       },
       b: {
         name: text.bName,
         city: getCity("wuhan"),
         mood: { emoji: "😴", text: text.bMood },
+        message: text.bMessage,
       },
     },
     togetherSince: daysAgo(memoryOffsets[0]),

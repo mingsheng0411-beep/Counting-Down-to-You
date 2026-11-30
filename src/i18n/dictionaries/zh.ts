@@ -80,8 +80,10 @@ export const zh = {
   },
   mood: {
     add: "心情 · 等待输入",
-    title: "{name}的心情",
-    textLabel: "想说一句",
+    title: "{name}的心情和留言",
+    textLabel: "此刻的心情",
+    messageLabel: "想对 {other} 说的话",
+    messageHint: "会显示在地图上你的位置旁边",
     textPlaceholder: "等待输入",
     clear: "清除心情",
   },
@@ -207,6 +209,8 @@ export const zh = {
   demo: {
     aName: "小满",
     aMood: "想你",
+    aMessage: "今天也有好好想你",
+    bMessage: "等我，很快就见面了",
     plans: ["一起看一次日出", "去吃那家说了很久的火锅", "在机场接你", "养一只猫"],
     bMood: "晚安",
     bName: "Leo",
