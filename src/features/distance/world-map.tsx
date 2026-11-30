@@ -203,6 +203,29 @@ export function WorldMap({
       // Copied into public/ by scripts/copy-map-worker.mjs.
       setWorkerUrl("/vendor/maplibre-gl-worker.mjs");
 
+      // The current size and how far out the map may zoom, read by the view
+      // limits below (which run as soon as the maps are created).
+      const view = { width: 0, height: 0, minZoom: 0 };
+      /**
+       * Keeps the view sensible: never zoomed out past one world across the
+       * screen (so the world never repeats), and on the flat map, never
+       * panned past the poles. When the map is shorter than the screen (a
+       * tall phone), the whole map stays on screen instead and may only
+       * slide up or down within it.
+       */
+      const limitView = (center: { lng: number; lat: number }, zoom: number) => {
+        const z = clamp(zoom, view.minZoom, 13);
+        let lat = clamp(center.lat, -85, 85);
+        if (sceneRef.current.flat && view.height > 0) {
+          const world = 512 * 2 ** z;
+          const room = Math.abs(world / 2 - view.height / 2);
+          const y = (mercatorY(lat) * world) / TAU;
+          const limited = clamp(y, -room, room);
+          lat = (2 * Math.atan(Math.exp((limited * TAU) / world)) - Math.PI / 2) / RAD;
+        }
+        return { center: new LngLatClass(center.lng, lat), zoom: z };
+      };
+
       const shared = {
         center: [0, 20] as XY,
         zoom: 1.2,
@@ -211,13 +234,7 @@ export function WorldMap({
         pitchWithRotate: false,
         touchPitch: false,
         maxZoom: 13,
-        // By default the engine will not show past the poles, which on a
-        // tall phone screen stops two far-apart places fitting below the
-        // cards. Allow it, within reason.
-        transformConstrain: (center: { lng: number; lat: number }, zoom: number) => ({
-          center: new LngLatClass(center.lng, clamp(center.lat, -80, 80)),
-          zoom,
-        }),
+        transformConstrain: limitView,
       };
       const day = new MapEngineClass({
         ...shared,
@@ -253,7 +270,10 @@ export function WorldMap({
           Math.round((MASK_WIDTH * height) / Math.max(1, width)),
         );
         // Never zoom out past one whole world across the screen.
-        day.setMinZoom(clamp(Math.log2(Math.max(width, 320) / 512), 0, 3));
+        view.width = width;
+        view.height = height;
+        view.minZoom = clamp(Math.log2(Math.max(width, 320) / 512), 0, 3);
+        day.setMinZoom(view.minZoom);
         day.resize();
         night.resize();
         maskDirty = true;
