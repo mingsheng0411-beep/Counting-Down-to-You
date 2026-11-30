@@ -424,14 +424,14 @@ export function SeasonWheel() {
       }
 
       // The two cats at play, front and centre.
-      const s = R / 66;
+      const s = R / 88;
       const [playX, playY] = at(Math.PI / 2 - 0.12, 0.7);
-      const trampled = ctx.createRadialGradient(playX, playY, 0, playX, playY, 15 * s);
+      const trampled = ctx.createRadialGradient(playX, playY, 0, playX, playY, 19 * s);
       trampled.addColorStop(0, "rgba(0,0,0,0.16)");
       trampled.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = trampled;
       ctx.beginPath();
-      ctx.ellipse(playX, playY, 22 * s, 7 * s, 0, 0, TAU);
+      ctx.ellipse(playX, playY, 28 * s, 8 * s, 0, 0, TAU);
       ctx.fill();
       const { cats, hugging, round } = playCats(reduceMotion ? 0.5 : seconds, s);
       for (const cat of cats) drawCat(ctx, playX + cat.x, playY, s, cat);
@@ -442,7 +442,7 @@ export function SeasonWheel() {
         const y = cy + Math.sin(bladeAngle[i]) * bladeR[i] * R * TILT;
         if (y < playY - 1 || y > playY + 8) continue;
         const x = cx + Math.cos(bladeAngle[i]) * bladeR[i] * R;
-        if (Math.abs(x - playX) > 20 * s) continue;
+        if (Math.abs(x - playX) > 27 * s) continue;
         drawBlade(i, seconds, from, to, start, sweep);
       }
       if (hugging && round !== heartRound) {
