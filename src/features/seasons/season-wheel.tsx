@@ -25,11 +25,13 @@ const CYCLE_SECONDS = 6;
 const SOFT_EDGE = 0.45;
 
 /** Grass colour (0 to 1) and blade height for each season. */
-const SEASONS: Array<{ color: RGB; height: number }> = [
-  { color: [0.47, 0.75, 0.3], height: 10 }, // spring: fresh green
-  { color: [0.27, 0.56, 0.18], height: 13 }, // summer: deep green
-  { color: [0.84, 0.58, 0.24], height: 14 }, // autumn: gold
-  { color: [0.87, 0.9, 0.96], height: 4.5 }, // winter: snow
+/** `ground` is how bright the surface under the grass is. */
+const SEASONS: Array<{ color: RGB; height: number; ground: number }> = [
+  { color: [0.47, 0.75, 0.3], height: 10, ground: 0.42 }, // spring: fresh green
+  { color: [0.27, 0.56, 0.18], height: 13, ground: 0.42 }, // summer: deep green
+  { color: [0.84, 0.58, 0.24], height: 14, ground: 0.45 }, // autumn: gold
+  // winter: a flat field of snow, the grass buried under it
+  { color: [0.9, 0.93, 0.98], height: 0.35, ground: 0.97 },
 ];
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
@@ -120,14 +122,14 @@ export function SeasonWheel() {
 
     const resize = () => {
       width = wrap.clientWidth;
-      height = Math.round(width * 0.66);
+      height = Math.round(width * 0.62);
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       wrap.style.height = `${height}px`;
       for (const target of [under, grassCanvas, over]) {
         target.width = Math.round(width * dpr);
         target.height = Math.round(height * dpr);
       }
-      R = width * 0.44;
+      R = width * 0.46;
       cx = width / 2;
       cy = height * 0.5;
 
@@ -322,6 +324,8 @@ export function SeasonWheel() {
           from: from.color,
           to: to.color,
           fromHeight: from.height,
+          fromGround: from.ground,
+          toGround: to.ground,
           toHeight: to.height,
           start,
           sweep,

@@ -95,7 +95,7 @@ export function MemoriesSection({ onSetup }: { onSetup: () => void }) {
   const add = () => (isDemo ? onSetup() : setEditing("new"));
 
   return (
-    <section className="mx-auto grid max-w-7xl gap-10 px-5 pt-20 pb-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:gap-14">
+    <section className="mx-auto grid max-w-[96rem] gap-10 px-5 pt-20 pb-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,42rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,50rem)]">
       {/* The year wheel sits beside the memories (above them on phones). */}
       <aside className="lg:sticky lg:top-24 lg:order-2 lg:self-start">
         <SeasonWheel />

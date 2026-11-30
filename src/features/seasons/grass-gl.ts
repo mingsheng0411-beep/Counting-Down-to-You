@@ -23,6 +23,8 @@ uniform vec3 u_from;
 uniform vec3 u_to;
 uniform float u_fromHeight;
 uniform float u_toHeight;
+uniform float u_fromGround;
+uniform float u_toGround;
 uniform float u_start;
 uniform float u_sweep;
 varying vec3 v_color;
@@ -41,7 +43,8 @@ void main() {
   if (a_side > 1.5) {
     vec2 ground = base / u_size * 2.0 - 1.0;
     gl_Position = vec4(ground.x, -ground.y, 0.999, 1.0);
-    v_color = mix(u_from, u_to, t) * mix(0.34, 0.5, 0.5 + 0.5 * s);
+    // Dark soil-shaded ground under grass; bright snow in winter.
+    v_color = mix(u_from * u_fromGround, u_to * u_toGround, t) * mix(0.84, 1.08, 0.5 + 0.5 * s);
     return;
   }
 
@@ -60,7 +63,10 @@ void main() {
   // Lighter towards the viewer, at the tips, where the wind bends the
   // blades over, and just behind the hand.
   float light = mix(0.8, 1.06, 0.5 + 0.5 * s * a_r) + wind * 0.14 + glow * 0.4;
-  v_color = season * light * (a_side == 0.0 ? 1.1 : 0.62);
+  // Darker at the root, unless the blade is so short it is just texture
+  // (snow), where it should match the ground.
+  float root = mix(1.0, 0.62, clamp(h / 4.0, 0.0, 1.0));
+  v_color = season * light * (a_side == 0.0 ? 1.1 : root);
 }
 `;
 
@@ -98,6 +104,9 @@ export interface GrassFrame {
   to: readonly [number, number, number];
   fromHeight: number;
   toHeight: number;
+  /** Brightness of the ground under the grass for each season. */
+  fromGround: number;
+  toGround: number;
   /** Where the hand started, and how far round it has gone (radians). */
   start: number;
   sweep: number;
@@ -162,6 +171,8 @@ export function createGrassRenderer(
     to: uniform("u_to"),
     fromHeight: uniform("u_fromHeight"),
     toHeight: uniform("u_toHeight"),
+    fromGround: uniform("u_fromGround"),
+    toGround: uniform("u_toGround"),
     start: uniform("u_start"),
     sweep: uniform("u_sweep"),
   };
@@ -232,6 +243,8 @@ export function createGrassRenderer(
       gl.uniform3f(u.to, ...frame.to);
       gl.uniform1f(u.fromHeight, frame.fromHeight);
       gl.uniform1f(u.toHeight, frame.toHeight);
+      gl.uniform1f(u.fromGround, frame.fromGround);
+      gl.uniform1f(u.toGround, frame.toGround);
       gl.uniform1f(u.start, frame.start);
       gl.uniform1f(u.sweep, frame.sweep);
       gl.drawArrays(gl.TRIANGLES, 0, vertices);
