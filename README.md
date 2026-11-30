@@ -62,6 +62,14 @@ A small shared space for two people far apart: count down to the next time you m
 - 每件没做完的事右边有「加入谷歌日历」：打开谷歌日历的新建页面，填好事情名称；如果下次见面还没到，就放在见面那天（全天），地点是见面的地方，提醒用谷歌日历自己的设置
 - 「加入谷歌日历」左边是「携程」：在携程攻略里搜索「见面的城市 + 这件事」，比如「武汉 一起吃烧烤」，找攻略和去处
 
+### 音乐和歌词
+- 顶栏右上角的音乐按钮：搜网易云音乐的歌，点一首就放；播放时按钮上是转动的封面、歌名和跳动的小音柱
+- 面板里有正在播放（暂停、下一首、进度条可拖）、搜索结果、「在地图上显示歌词」开关；一首放完接着放搜索结果里下一首能放的
+- 播放时歌词浮在地图下方两张时钟之间：每个字依次弹出，唱到哪个字哪个字亮起来，下一句来时上一句往上飘散；有翻译的歌，翻译显示在下面
+- 没有账号，只能放网易云对所有人开放的歌。很多唱片公司的歌只在中国大陆能听，在海外（包括 Vercel 的服务器所在的美国）听不了，搜索结果里会标「这里听不了」并排到后面；独立音乐人、原创的歌大多能放
+- 网易云的接口浏览器不能直接调用，所以经过自己的服务器：`app/api/music/` 下的 `search`、`lyric`、`audio` 三个接口，实现在 `data/server/netease.ts`。歌词是逐行的（逐字歌词要登录），一行里每个字的亮起时间按这一行的时长估算
+- 效果参考了 folia-major，但它是 AGPL-3.0 协议，代码直接拿过来会让整个项目也必须用 AGPL，所以没有复制它的代码，是按同样的想法自己写的
+
 ### 3. 回忆
 - 放在页面最下面，卡片一排两到三张，最新的在前：照片、日期、一句话
 - 地图视图：把回忆钉在发生的地点
@@ -144,8 +152,9 @@ src/
   app/[lang]/            首页、/space 情侣空间、根布局
   proxy.ts               没有语言前缀的访问，跳转到对应语言
   i18n/                  语言配置、字典（zh.ts 是基准，en.ts 必须字段一致）
-  domain/                types.ts、geo.ts、time.ts、cities.ts
-  data/                  三个接口；local/（IndexedDB）、remote/（Open-Meteo）是实现
+  domain/                types.ts、geo.ts、time.ts、cities.ts、music.ts（歌曲和 LRC 歌词解析）
+  data/                  各个接口；local/（IndexedDB）、remote/（Open-Meteo、网易云）是实现，server/ 只在服务器上用
+  app/api/music/         网易云音乐的搜索、歌词、音频跳转
   features/
     space/               空间的加载和修改、示例空间、整体页面
     countdown/           见面倒计时卡片
@@ -156,6 +165,7 @@ src/
     flight/              航班导入
     weather/             天气获取和线稿天气绘制
     memories/            回忆时间线、照片压缩
+    music/               音乐播放（music-context.tsx）、顶栏播放器、地图上的歌词
     settings/            空间设置
     landing/             首页专用组件
   components/            通用组件：按钮、弹窗、表单、语言切换

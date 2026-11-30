@@ -20,6 +20,7 @@ export function MapStage({
   onSelectPoint,
   onSelectPlace,
   routeLabel,
+  middle,
   children,
 }: {
   a: MapPoint;
@@ -32,6 +33,11 @@ export function MapStage({
   onSelectPlace?: (id: string) => void;
   /** Text written under the route, e.g. the distance. */
   routeLabel?: string | null;
+  /**
+   * Shown in the open map between the top and bottom overlays, resting on
+   * the bottom one, e.g. lyrics. It ignores the pointer.
+   */
+  middle?: ReactNode;
   /** Extra layers over the map, such as a side panel. */
   children?: ReactNode;
 }) {
@@ -72,6 +78,14 @@ export function MapStage({
         onSelectPlace={onSelectPlace}
         routeLabel={routeLabel}
       />
+      {middle && (
+        <div
+          className="pointer-events-none absolute inset-x-0 z-[5] flex flex-col justify-end"
+          style={{ top: insets.top, bottom: insets.bottom }}
+        >
+          {middle}
+        </div>
+      )}
       {/* Overlays ignore the pointer except on their own cards. */}
       <div
         ref={topRef}

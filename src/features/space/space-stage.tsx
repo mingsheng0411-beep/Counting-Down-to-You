@@ -11,6 +11,7 @@ import { CountdownCard } from "@/features/countdown/countdown-card";
 import { MapStage } from "@/features/distance/map-stage";
 import { PlaceInput } from "@/features/places/place-input";
 import { usePhotoUrl } from "@/features/memories/use-photo-url";
+import { MapLyrics } from "@/features/music/map-lyrics";
 import { PlacePanel } from "@/features/places/place-panel";
 import { useSpaceWeather } from "@/features/weather/use-space-weather";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -137,6 +138,7 @@ export function SpaceStage({
         a={point("a")}
         b={point("b")}
         routeLabel={routeLabel}
+        middle={<MapLyrics />}
         places={featured}
         onSelectPoint={(index) => setOpened(index === 0 ? a.city : b.city)}
         onSelectPlace={(id) => setOpened(getCity(id))}

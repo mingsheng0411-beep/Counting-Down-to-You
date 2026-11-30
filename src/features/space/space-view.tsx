@@ -8,6 +8,8 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { DistanceStats } from "@/features/distance/distance-stats";
 import { MemoriesSection } from "@/features/memories/memories-section";
+import { MusicProvider } from "@/features/music/music-context";
+import { MusicPlayer } from "@/features/music/music-player";
 import { PlansSection } from "@/features/plans/plans-section";
 import { SeasonWheel } from "@/features/seasons/season-wheel";
 import { SettingsForm } from "@/features/settings/settings-form";
@@ -36,9 +38,10 @@ function SpaceContent() {
   return (
     <>
       <header className="fixed inset-x-0 top-3 z-30 mx-auto max-w-[112rem] px-3 sm:px-6">
-        <div className="glass flex items-center justify-between gap-3 rounded-full py-2 pr-2 pl-4">
+        <div className="glass relative flex items-center justify-between gap-3 rounded-full py-2 pr-2 pl-4">
           <Brand href={`/${locale}`} name={dict.brand} compact />
           <div className="flex items-center gap-2">
+            <MusicPlayer />
             <LanguageSwitch path="/space" />
             <button
               type="button"
@@ -98,7 +101,9 @@ function Loading() {
 export function SpaceView() {
   return (
     <SpaceProvider fallback={<Loading />}>
-      <SpaceContent />
+      <MusicProvider>
+        <SpaceContent />
+      </MusicProvider>
     </SpaceProvider>
   );
 }
