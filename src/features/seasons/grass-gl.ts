@@ -1,8 +1,8 @@
 /**
  * Draws tens of thousands of swaying grass blades on the GPU. Each blade is
- * one thin triangle; the vertex shader places it on the tilted, turning
- * disc and bends its tip in the wind, so the CPU only sends a few numbers
- * per frame.
+ * one thin triangle; the vertex shader places it on the tilted disc, bends
+ * its tip in the wind, and colours it by season: blades the golden hand has
+ * already swept past show the new season, the rest the old one.
  */
 
 const VERTEX = `
@@ -12,23 +12,42 @@ attribute float a_height;
 attribute float a_lean;
 attribute float a_phase;
 attribute float a_side;
-attribute vec3 a_color;
-uniform float u_turn;
+attribute vec3 a_tint;
 uniform float u_time;
 uniform float u_R;
 uniform float u_tilt;
 uniform float u_width;
 uniform vec2 u_center;
 uniform vec2 u_size;
+uniform vec3 u_from;
+uniform vec3 u_to;
+uniform float u_fromHeight;
+uniform float u_toHeight;
+uniform float u_start;
+uniform float u_sweep;
 varying vec3 v_color;
 
 void main() {
-  float angle = a_angle + u_turn;
-  float s = sin(angle);
-  vec2 base = u_center + vec2(cos(angle) * a_r * u_R, s * a_r * u_R * u_tilt);
-  float h = a_height * (0.78 + 0.3 * s * a_r);
-  float wind = sin(u_time * 2.1 - base.x * 0.02 + a_phase * 0.4) * 0.32
-    + sin(u_time * 0.8 - base.x * 0.006 + base.y * 0.01) * 0.28;
+  float s = sin(a_angle);
+  vec2 base = u_center + vec2(cos(a_angle) * a_r * u_R, s * a_r * u_R * u_tilt);
+
+  // How far behind the sweeping hand this blade is (0 = not reached yet).
+  float behind = u_sweep - mod(a_angle - u_start, 6.2831853);
+  float t = clamp(behind / 0.45, 0.0, 1.0);
+  float glow = behind > 0.0 ? exp(-behind * 2.2) : 0.0;
+
+  // The ground under the grass, in a darker shade of the season, drawn
+  // furthest back so no bare soil shows between the blades.
+  if (a_side > 1.5) {
+    vec2 ground = base / u_size * 2.0 - 1.0;
+    gl_Position = vec4(ground.x, -ground.y, 0.999, 1.0);
+    v_color = mix(u_from, u_to, t) * mix(0.34, 0.5, 0.5 + 0.5 * s);
+    return;
+  }
+
+  float h = a_height * mix(u_fromHeight, u_toHeight, t) * (0.8 + 0.28 * s * a_r);
+  float wind = sin(u_time * 2.1 - base.x * 0.02 + a_phase * 0.4) * 0.3
+    + sin(u_time * 0.75 - base.x * 0.007 + base.y * 0.012) * 0.3;
   vec2 p = a_side == 0.0
     ? base + vec2(a_lean + wind * h, -h)
     : base + vec2(a_side * u_width, 0.0);
@@ -36,9 +55,12 @@ void main() {
   // Nearer blades (lower on screen) win the depth test.
   float depth = 1.0 - base.y / u_size.y;
   gl_Position = vec4(clip.x, -clip.y, depth * 2.0 - 1.0, 1.0);
-  // Lighter towards the viewer and towards the tip.
-  float light = mix(0.78, 1.06, 0.5 + 0.5 * s * a_r);
-  v_color = a_color * light * (a_side == 0.0 ? 1.08 : 0.72);
+
+  vec3 season = mix(u_from, u_to, t) * a_tint;
+  // Lighter towards the viewer, at the tips, where the wind bends the
+  // blades over, and just behind the hand.
+  float light = mix(0.8, 1.06, 0.5 + 0.5 * s * a_r) + wind * 0.14 + glow * 0.4;
+  v_color = season * light * (a_side == 0.0 ? 1.1 : 0.62);
 }
 `;
 
@@ -51,7 +73,7 @@ void main() {
 `;
 
 const FIELDS = ["a_r", "a_angle", "a_height", "a_lean", "a_phase", "a_side"] as const;
-const STRIDE = FIELDS.length + 3; // plus colour
+const STRIDE = FIELDS.length + 3; // plus tint
 
 export interface Blades {
   r: Float32Array;
@@ -59,25 +81,45 @@ export interface Blades {
   height: Float32Array;
   lean: Float32Array;
   phase: Float32Array;
-  /** Three numbers (0 to 1) per blade. */
-  rgb: Float32Array;
+  /** Three numbers per blade, around 1, multiplied into the season colour. */
+  tint: Float32Array;
 }
 
 export interface GrassFrame {
-  turn: number;
   seconds: number;
   cx: number;
   cy: number;
   R: number;
+  tilt: number;
   width: number;
   height: number;
   bladeWidth: number;
+  from: readonly [number, number, number];
+  to: readonly [number, number, number];
+  fromHeight: number;
+  toHeight: number;
+  /** Where the hand started, and how far round it has gone (radians). */
+  start: number;
+  sweep: number;
 }
 
 export interface GrassRenderer {
   setBlades(blades: Blades): void;
   draw(frame: GrassFrame): void;
   dispose(): void;
+}
+
+/** The disc's surface as a ring of thin wedges, as (radius, angle) pairs. */
+function groundVertices(): Array<[number, number]> {
+  const wedges = 240;
+  const inner = 0.18;
+  const out: Array<[number, number]> = [];
+  for (let k = 0; k < wedges; k += 1) {
+    const a = (k / wedges) * Math.PI * 2;
+    const b = ((k + 1) / wedges) * Math.PI * 2;
+    out.push([inner, a], [1, a], [1, b], [inner, a], [1, b], [inner, b]);
+  }
+  return out;
 }
 
 function compile(gl: WebGLRenderingContext, type: number, source: string) {
@@ -110,20 +152,26 @@ export function createGrassRenderer(
   const buffer = gl.createBuffer();
   const uniform = (name: string) => gl.getUniformLocation(program, name);
   const u = {
-    turn: uniform("u_turn"),
     time: uniform("u_time"),
     R: uniform("u_R"),
     tilt: uniform("u_tilt"),
     width: uniform("u_width"),
     center: uniform("u_center"),
     size: uniform("u_size"),
+    from: uniform("u_from"),
+    to: uniform("u_to"),
+    fromHeight: uniform("u_fromHeight"),
+    toHeight: uniform("u_toHeight"),
+    start: uniform("u_start"),
+    sweep: uniform("u_sweep"),
   };
   let vertices = 0;
 
   return {
     setBlades(blades) {
       const count = blades.r.length;
-      const data = new Float32Array(count * 3 * STRIDE);
+      const ground = groundVertices();
+      const data = new Float32Array((count * 3 + ground.length) * STRIDE);
       const sides = [-1, 1, 0];
       for (let i = 0; i < count; i += 1) {
         for (let v = 0; v < 3; v += 1) {
@@ -134,14 +182,23 @@ export function createGrassRenderer(
           data[o + 3] = blades.lean[i];
           data[o + 4] = blades.phase[i];
           data[o + 5] = sides[v];
-          data[o + 6] = blades.rgb[i * 3];
-          data[o + 7] = blades.rgb[i * 3 + 1];
-          data[o + 8] = blades.rgb[i * 3 + 2];
+          data[o + 6] = blades.tint[i * 3];
+          data[o + 7] = blades.tint[i * 3 + 1];
+          data[o + 8] = blades.tint[i * 3 + 2];
         }
       }
+      ground.forEach(([r, angle], index) => {
+        const o = (count * 3 + index) * STRIDE;
+        data[o] = r;
+        data[o + 1] = angle;
+        data[o + 5] = 2; // marks a ground vertex
+        data[o + 6] = 1;
+        data[o + 7] = 1;
+        data[o + 8] = 1;
+      });
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      vertices = count * 3;
+      vertices = count * 3 + ground.length;
     },
 
     draw(frame) {
@@ -161,17 +218,22 @@ export function createGrassRenderer(
         gl.enableVertexAttribArray(location);
         gl.vertexAttribPointer(location, 1, gl.FLOAT, false, bytes, index * 4);
       });
-      const color = gl.getAttribLocation(program, "a_color");
-      gl.enableVertexAttribArray(color);
-      gl.vertexAttribPointer(color, 3, gl.FLOAT, false, bytes, FIELDS.length * 4);
+      const tint = gl.getAttribLocation(program, "a_tint");
+      gl.enableVertexAttribArray(tint);
+      gl.vertexAttribPointer(tint, 3, gl.FLOAT, false, bytes, FIELDS.length * 4);
 
-      gl.uniform1f(u.turn, frame.turn);
       gl.uniform1f(u.time, frame.seconds);
       gl.uniform1f(u.R, frame.R);
-      gl.uniform1f(u.tilt, 0.5);
+      gl.uniform1f(u.tilt, frame.tilt);
       gl.uniform1f(u.width, frame.bladeWidth);
       gl.uniform2f(u.center, frame.cx, frame.cy);
       gl.uniform2f(u.size, frame.width, frame.height);
+      gl.uniform3f(u.from, ...frame.from);
+      gl.uniform3f(u.to, ...frame.to);
+      gl.uniform1f(u.fromHeight, frame.fromHeight);
+      gl.uniform1f(u.toHeight, frame.toHeight);
+      gl.uniform1f(u.start, frame.start);
+      gl.uniform1f(u.sweep, frame.sweep);
       gl.drawArrays(gl.TRIANGLES, 0, vertices);
     },
 
