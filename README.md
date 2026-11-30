@@ -58,7 +58,7 @@ A small shared space for two people far apart: count down to the next time you m
 - 季节按北半球划分（3-5 月是春天）。代码在 `features/seasons/`：`season-wheel.tsx` 是转盘，`grass-gl.ts` 画草，`cats.ts` 是两只猫的动作
 
 ### 我想和你一起做的事情
-- 回忆下面的一栏：写下想一起做的事，做完勾掉，右上角显示完成了几件
+- 距离下面、回忆上面的一栏：写下想一起做的事，做完勾掉，右上角显示完成了几件
 - 每件没做完的事右边有「加入谷歌日历」：打开谷歌日历的新建页面，填好事情名称；如果下次见面还没到，就放在见面那天（全天），地点是见面的地方，提醒用谷歌日历自己的设置
 
 ### 3. 回忆

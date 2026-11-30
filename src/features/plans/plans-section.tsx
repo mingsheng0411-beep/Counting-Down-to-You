@@ -88,7 +88,7 @@ export function PlansSection() {
   });
 
   return (
-    <section className="mx-auto max-w-5xl px-5 pb-20 sm:px-8">
+    <section className="mx-auto max-w-5xl px-5 pt-20 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-[min(2.25rem,8.6vw)] font-bold tracking-[-0.03em] sm:text-6xl">
           {t.title}

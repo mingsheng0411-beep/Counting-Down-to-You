@@ -60,8 +60,8 @@ function SpaceContent() {
         <div className="mx-auto mt-4 max-w-7xl px-3 sm:px-6 md:mt-6">
           <DistanceStats />
         </div>
-        <MemoriesSection onSetup={openSettings} />
         <PlansSection />
+        <MemoriesSection onSetup={openSettings} />
       </main>
 
       <footer className="px-5 py-10 text-center text-xs font-medium text-faint">
