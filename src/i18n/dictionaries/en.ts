@@ -179,8 +179,11 @@ export const en: Dictionary = {
     cats: "The black cat is {a}, the white cat is {b}",
   },
   plans: {
-    title: "Our plans",
+    title: "Things I want to do with you",
     add: "Add",
+    calendar: "Add to Google Calendar",
+    calendarHint: "Add this to Google Calendar with a reminder",
+    calendarDetails: "Something {a} and {b} want to do together. From Counting Down to You.",
     inputLabel: "A new plan",
     placeholder: "Waiting for input",
     empty: "Waiting for input",

@@ -176,8 +176,11 @@ export const zh = {
     cats: "黑猫是 {a}，白猫是 {b}",
   },
   plans: {
-    title: "我们的计划",
+    title: "我想和你一起做的事情",
     add: "添加",
+    calendar: "加入谷歌日历",
+    calendarHint: "在谷歌日历里添加这件事和提醒",
+    calendarDetails: "{a} 和 {b} 想一起做的事情。来自「在见面之前」。",
     inputLabel: "新的计划",
     placeholder: "等待输入",
     empty: "等待输入",

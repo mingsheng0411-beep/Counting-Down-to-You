@@ -9,6 +9,31 @@ import { useSpace } from "@/features/space/space-context";
 import { fmt } from "@/i18n/config";
 import { useI18n } from "@/i18n/i18n-provider";
 import { cx } from "@/lib/cx";
+import { useNow } from "@/lib/use-now";
+
+const ymd = (date: Date) =>
+  `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
+
+/**
+ * A Google Calendar "new event" link for a plan. When the next meeting is
+ * still ahead, the event is put on that day, as something to do together
+ * then; otherwise Google Calendar picks the day and they choose.
+ */
+function calendarLink(
+  title: string,
+  details: string,
+  meeting: { at: string; placeName: string } | null,
+  now: number | null,
+) {
+  const params = new URLSearchParams({ action: "TEMPLATE", text: title, details });
+  const day = meeting ? new Date(meeting.at) : null;
+  if (day && now !== null && day.getTime() > now) {
+    const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
+    params.set("dates", `${ymd(day)}/${ymd(next)}`);
+    if (meeting?.placeName) params.set("location", meeting.placeName);
+  }
+  return `https://calendar.google.com/calendar/render?${params}`;
+}
 
 /**
  * Things the two of them want to do together: add one, tick it off when it
@@ -17,6 +42,7 @@ import { cx } from "@/lib/cx";
 export function PlansSection() {
   const { space, updateSpace } = useSpace();
   const { dict } = useI18n();
+  const now = useNow();
   const t = dict.plans;
   const plans = space.plans ?? [];
   const [text, setText] = useState("");
@@ -56,11 +82,15 @@ export function PlansSection() {
     void save(plans.filter((plan) => plan.id !== id));
 
   const doneCount = plans.filter((plan) => plan.done).length;
+  const details = fmt(t.calendarDetails, {
+    a: space.partners.a.name || "A",
+    b: space.partners.b.name || "B",
+  });
 
   return (
     <section className="mx-auto max-w-5xl px-5 pb-20 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 className="text-4xl font-bold tracking-[-0.03em] sm:text-6xl">
+        <h2 className="text-[min(2.25rem,8.6vw)] font-bold tracking-[-0.03em] sm:text-6xl">
           {t.title}
         </h2>
         {plans.length > 0 && (
@@ -133,6 +163,22 @@ export function PlansSection() {
                 >
                   {plan.title}
                 </span>
+                {!plan.done && (
+                  <a
+                    href={calendarLink(plan.title, details, space.nextMeeting, now)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={t.calendarHint}
+                    aria-label={`${t.calendar}: ${plan.title}`}
+                    className="flex shrink-0 items-center gap-1.5 rounded-full bg-sea/60 px-3 py-1.5 text-sm font-bold text-ink transition hover:bg-sea"
+                  >
+                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+                      <path d="M3.5 10h17M8 3v4M16 3v4M12 13v4.5M9.75 15.25h4.5" />
+                    </svg>
+                    <span className="max-sm:hidden">{t.calendar}</span>
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => remove(plan.id)}
