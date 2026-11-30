@@ -135,6 +135,35 @@ void main() {
 }
 `;
 
+/**
+ * A picture standing upright in the field (the kittens). It is drawn at the
+ * depth of the spot it stands on, so blades rooted in front of it cover it
+ * and blades behind it stay behind.
+ */
+const SPRITE_VERTEX = `
+attribute vec2 a_corner;
+uniform vec4 u_rect;
+uniform vec2 u_size;
+uniform float u_depth;
+varying vec2 v_uv;
+void main() {
+  vec2 clip = (u_rect.xy + a_corner * u_rect.zw) / u_size * 2.0 - 1.0;
+  gl_Position = vec4(clip.x, -clip.y, u_depth, 1.0);
+  v_uv = a_corner;
+}
+`;
+
+const SPRITE_FRAGMENT = `
+precision mediump float;
+uniform sampler2D u_image;
+varying vec2 v_uv;
+void main() {
+  vec4 color = texture2D(u_image, v_uv);
+  if (color.a < 0.004) discard;
+  gl_FragColor = color;
+}
+`;
+
 const FIELDS = ["a_r", "a_angle", "a_height", "a_lean", "a_phase", "a_side"] as const;
 const STRIDE = FIELDS.length + 3; // plus tint
 
@@ -170,6 +199,18 @@ export interface GrassFrame {
   /** Where the hand started, and how far round it has gone (radians). */
   start: number;
   sweep: number;
+  sprite?: GrassSprite;
+}
+
+/** A picture standing in the field, placed in CSS pixels. */
+export interface GrassSprite {
+  image: HTMLCanvasElement;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Screen y of the spot it stands on. */
+  groundY: number;
 }
 
 export interface GrassRenderer {
@@ -199,6 +240,21 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
   return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null;
 }
 
+function link(gl: WebGLRenderingContext, vertexSource: string, fragmentSource: string) {
+  const vertex = compile(gl, gl.VERTEX_SHADER, vertexSource);
+  const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentSource);
+  const program = gl.createProgram();
+  if (!vertex || !fragment || !program) return null;
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  // The program keeps them; flag them for deletion along with it.
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
+  return program;
+}
+
 /** Returns null when WebGL is unavailable, so the caller can fall back. */
 export function createGrassRenderer(
   canvas: HTMLCanvasElement,
@@ -209,16 +265,36 @@ export function createGrassRenderer(
     premultipliedAlpha: true,
   });
   if (!gl) return null;
-  const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
-  const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
-  const program = gl.createProgram();
-  if (!vertex || !fragment || !program) return null;
-  gl.attachShader(program, vertex);
-  gl.attachShader(program, fragment);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  const program = link(gl, VERTEX, FRAGMENT);
+  const spriteProgram = link(gl, SPRITE_VERTEX, SPRITE_FRAGMENT);
+  if (!program || !spriteProgram) return null;
 
   const buffer = gl.createBuffer();
+  const locations = FIELDS.map((name) => gl.getAttribLocation(program, name));
+  const tintLocation = gl.getAttribLocation(program, "a_tint");
+
+  // The sprite: a unit square drawn as two triangles, and its texture.
+  const corners = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]),
+    gl.STATIC_DRAW,
+  );
+  const cornerLocation = gl.getAttribLocation(spriteProgram, "a_corner");
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const spriteUniform = (name: string) => gl.getUniformLocation(spriteProgram, name);
+  const su = {
+    rect: spriteUniform("u_rect"),
+    size: spriteUniform("u_size"),
+    depth: spriteUniform("u_depth"),
+    image: spriteUniform("u_image"),
+  };
   const uniform = (name: string) => gl.getUniformLocation(program, name);
   const u = {
     time: uniform("u_time"),
@@ -287,14 +363,12 @@ export function createGrassRenderer(
       gl.useProgram(program);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       const bytes = STRIDE * 4;
-      FIELDS.forEach((name, index) => {
-        const location = gl.getAttribLocation(program, name);
+      locations.forEach((location, index) => {
         gl.enableVertexAttribArray(location);
         gl.vertexAttribPointer(location, 1, gl.FLOAT, false, bytes, index * 4);
       });
-      const tint = gl.getAttribLocation(program, "a_tint");
-      gl.enableVertexAttribArray(tint);
-      gl.vertexAttribPointer(tint, 3, gl.FLOAT, false, bytes, FIELDS.length * 4);
+      gl.enableVertexAttribArray(tintLocation);
+      gl.vertexAttribPointer(tintLocation, 3, gl.FLOAT, false, bytes, FIELDS.length * 4);
 
       gl.uniform1f(u.time, frame.seconds);
       gl.uniform1f(u.R, frame.R);
@@ -314,13 +388,40 @@ export function createGrassRenderer(
       gl.uniform1f(u.start, frame.start);
       gl.uniform1f(u.sweep, frame.sweep);
       gl.drawArrays(gl.TRIANGLES, 0, vertices);
+      for (const location of [...locations, tintLocation]) {
+        gl.disableVertexAttribArray(location);
+      }
+
+      const sprite = frame.sprite;
+      if (!sprite) return;
+      gl.useProgram(spriteProgram);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sprite.image);
+      gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+      gl.enableVertexAttribArray(cornerLocation);
+      gl.vertexAttribPointer(cornerLocation, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform4f(su.rect, sprite.x, sprite.y, sprite.width, sprite.height);
+      gl.uniform2f(su.size, frame.width, frame.height);
+      // Same depth as a blade rooted where the sprite stands.
+      gl.uniform1f(su.depth, (1 - sprite.groundY / frame.height) * 2 - 1);
+      gl.uniform1i(su.image, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      gl.disableVertexAttribArray(cornerLocation);
     },
 
     dispose() {
       gl.deleteBuffer(buffer);
+      gl.deleteBuffer(corners);
+      gl.deleteTexture(texture);
       gl.deleteProgram(program);
-      gl.deleteShader(vertex);
-      gl.deleteShader(fragment);
+      gl.deleteProgram(spriteProgram);
     },
   };
 }

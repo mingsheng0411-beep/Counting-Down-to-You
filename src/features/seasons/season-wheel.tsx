@@ -23,13 +23,18 @@ const HUB = 0.19;
 const CYCLE_SECONDS = 6;
 /** The new season fades in over this much angle behind the hand. */
 const SOFT_EDGE = 0.45;
+/**
+ * The kittens' picture, in kitten units around the spot they sit on: from
+ * `left` to `-left` across, and from `top` above it to `bottom` below.
+ */
+const CATS_BOX = { left: -16, top: -26, bottom: 4 };
 
 /** Grass colour (0 to 1) and blade height for each season. */
 /** `ground` is how bright the surface under the grass is. */
 const SEASONS: Array<{ color: RGB; height: number; ground: number }> = [
-  { color: [0.47, 0.75, 0.3], height: 10, ground: 0.42 }, // spring: fresh green
-  { color: [0.27, 0.56, 0.18], height: 13, ground: 0.42 }, // summer: deep green
-  { color: [0.84, 0.58, 0.24], height: 14, ground: 0.45 }, // autumn: gold
+  { color: [0.47, 0.75, 0.3], height: 14, ground: 0.42 }, // spring: fresh green
+  { color: [0.27, 0.56, 0.18], height: 18, ground: 0.42 }, // summer: deep green
+  { color: [0.84, 0.58, 0.24], height: 19, ground: 0.45 }, // autumn: gold
   // winter: a flat field of snow, the grass buried under it
   { color: [0.9, 0.93, 0.98], height: 0.35, ground: 0.97 },
 ];
@@ -100,6 +105,10 @@ export function SeasonWheel() {
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const grass = createGrassRenderer(grassCanvas);
+    // The kittens are drawn here first, then stood up in the field.
+    const cats = document.createElement("canvas");
+    const catsCtx = cats.getContext("2d");
+    if (!catsCtx) return;
 
     let width = 0;
     let height = 0;
@@ -132,6 +141,9 @@ export function SeasonWheel() {
       R = width * 0.46;
       cx = width / 2;
       cy = height * 0.5;
+      const catSize = R / 130;
+      cats.width = Math.round(-2 * CATS_BOX.left * catSize * dpr);
+      cats.height = Math.round((CATS_BOX.bottom - CATS_BOX.top) * catSize * dpr);
 
       // The still layer underneath: stars, the disc's side with its
       // ticks, and the soil.
@@ -310,7 +322,27 @@ export function SeasonWheel() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
-      // Grass, swaying in a wind that rolls across the field.
+      // The two kittens, front and centre, leaning on each other.
+      const s = R / 130;
+      const [playX, playY] = at(Math.PI / 2 - 0.12, 0.76);
+      const catsBox = {
+        x: playX + CATS_BOX.left * s,
+        y: playY + CATS_BOX.top * s,
+        width: -2 * CATS_BOX.left * s,
+        height: (CATS_BOX.bottom - CATS_BOX.top) * s,
+      };
+      catsCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      catsCtx.clearRect(0, 0, catsBox.width, catsBox.height);
+      const { nuzzling, nuzzle } = drawCuddlingCats(
+        catsCtx,
+        playX - catsBox.x,
+        playY - catsBox.y,
+        s,
+        reduceMotion ? 0 : seconds,
+      );
+
+      // Grass, swaying in a wind that rolls across the field, with the
+      // kittens sitting in it: blades in front of them hide their bodies.
       if (grass) {
         grass.draw({
           seconds,
@@ -331,6 +363,7 @@ export function SeasonWheel() {
           toHeight: to.height,
           start,
           sweep,
+          sprite: { image: cats, ...catsBox, groundY: playY },
         });
       } else {
         ctx.lineCap = "round";
@@ -405,6 +438,16 @@ export function SeasonWheel() {
         }
         ctx.restore();
       }
+      // Where the hand lies on the field behind the kittens, they hide it.
+      if (grass) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(catsBox.x, catsBox.y, catsBox.width, playY - catsBox.y);
+        ctx.clip();
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.drawImage(cats, catsBox.x, catsBox.y, catsBox.width, catsBox.height);
+        ctx.restore();
+      }
 
       // The hub: a dark well with a pale rim, like the middle of a record.
       {
@@ -429,32 +472,18 @@ export function SeasonWheel() {
         ctx.fillText(namesRef.current[toSeason], cx, cy + depth);
       }
 
-      // The two kittens, front and centre, leaning on each other.
-      const s = R / 95;
-      const [playX, playY] = at(Math.PI / 2 - 0.12, 0.76);
-      const trampled = ctx.createRadialGradient(playX, playY, 0, playX, playY, 14 * s);
-      trampled.addColorStop(0, "rgba(0,0,0,0.16)");
-      trampled.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = trampled;
-      ctx.beginPath();
-      ctx.ellipse(playX, playY, 18 * s, 6 * s, 0, 0, TAU);
-      ctx.fill();
-      const { nuzzling, nuzzle } = drawCuddlingCats(
-        ctx,
-        playX,
-        playY,
-        s,
-        reduceMotion ? 0 : seconds,
-      );
-      // A few blades in front of their paws, so they are in the grass.
-      ctx.lineCap = "round";
-      ctx.lineWidth = lineWidth;
-      for (let i = 0; i < count; i += 1) {
-        const y = cy + Math.sin(bladeAngle[i]) * bladeR[i] * R * TILT;
-        if (y < playY - 1 || y > playY + 8) continue;
-        const x = cx + Math.cos(bladeAngle[i]) * bladeR[i] * R;
-        if (Math.abs(x - playX) > 15 * s) continue;
-        drawBlade(i, seconds, from, to, start, sweep);
+      // Without WebGL the kittens go on top, with a few blades in front.
+      if (!grass) {
+        ctx.drawImage(cats, catsBox.x, catsBox.y, catsBox.width, catsBox.height);
+        ctx.lineCap = "round";
+        ctx.lineWidth = lineWidth;
+        for (let i = 0; i < count; i += 1) {
+          const y = cy + Math.sin(bladeAngle[i]) * bladeR[i] * R * TILT;
+          if (y < playY - 1 || y > playY + 8) continue;
+          const x = cx + Math.cos(bladeAngle[i]) * bladeR[i] * R;
+          if (Math.abs(x - playX) > 15 * s) continue;
+          drawBlade(i, seconds, from, to, start, sweep);
+        }
       }
       if (nuzzling && nuzzle !== heartRound) {
         heartRound = nuzzle;
