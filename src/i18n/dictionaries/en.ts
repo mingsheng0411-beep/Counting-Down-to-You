@@ -183,6 +183,8 @@ export const en: Dictionary = {
     add: "Add",
     calendar: "Add to Google Calendar",
     calendarHint: "Add this to Google Calendar with a reminder",
+    ctrip: "Ctrip",
+    ctripHint: "Look for guides and places for this on Ctrip",
     calendarDetails: "Something {a} and {b} want to do together. From Counting Down to You.",
     inputLabel: "A new plan",
     placeholder: "Waiting for input",

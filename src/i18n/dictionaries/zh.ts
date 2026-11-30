@@ -180,6 +180,8 @@ export const zh = {
     add: "添加",
     calendar: "加入谷歌日历",
     calendarHint: "在谷歌日历里添加这件事和提醒",
+    ctrip: "携程",
+    ctripHint: "在携程上找这件事的攻略和去处",
     calendarDetails: "{a} 和 {b} 想一起做的事情。来自「在见面之前」。",
     inputLabel: "新的计划",
     placeholder: "等待输入",

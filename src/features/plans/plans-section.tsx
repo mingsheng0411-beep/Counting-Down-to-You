@@ -35,6 +35,12 @@ function calendarLink(
   return `https://calendar.google.com/calendar/render?${params}`;
 }
 
+/** A Ctrip (携程) travel-guide search for a plan, in the meeting city if known. */
+function ctripLink(title: string, place: string | undefined) {
+  const keyword = [place, title].filter(Boolean).join(" ");
+  return `https://you.ctrip.com/globalsearch/?keyword=${encodeURIComponent(keyword)}`;
+}
+
 /**
  * Things the two of them want to do together: add one, tick it off when it
  * is done, remove it if plans change.
@@ -166,6 +172,22 @@ export function PlansSection() {
                 </span>
                 {!plan.done && (
                   <a
+                    href={ctripLink(plan.title, space.nextMeeting?.placeName)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={t.ctripHint}
+                    aria-label={`${t.ctrip}: ${plan.title}`}
+                    className="flex shrink-0 items-center gap-1.5 rounded-full bg-sea/60 px-3 py-1.5 text-sm font-bold text-ink transition hover:bg-sea"
+                  >
+                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <rect x="3.5" y="7" width="17" height="13" rx="3" />
+                      <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17" />
+                    </svg>
+                    <span className="@max-xl:hidden">{t.ctrip}</span>
+                  </a>
+                )}
+                {!plan.done && (
+                  <a
                     href={calendarLink(plan.title, details, space.nextMeeting, now)}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -177,7 +199,7 @@ export function PlansSection() {
                       <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
                       <path d="M3.5 10h17M8 3v4M16 3v4M12 13v4.5M9.75 15.25h4.5" />
                     </svg>
-                    <span className="max-sm:hidden">{t.calendar}</span>
+                    <span className="@max-xl:hidden">{t.calendar}</span>
                   </a>
                 )}
                 <button
